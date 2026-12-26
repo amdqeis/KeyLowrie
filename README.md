@@ -1,48 +1,34 @@
-# KeySpace
+# KeyLowrie (KeySpace)
 
-KeySpace adalah aplikasi Flutter pencatat nutrisi lokal, offline-first, dan chat-first. Tidak ada backend, akun, atau telemetry developer. Koneksi eksternal baseline hanya Gemini API menggunakan key milik pengguna.
+Repository for **KeySpace**, an offline-first, chat-first Flutter personal assistant app for nutrition logging, personal finance, net worth analytics, smart scheduling, voice input, and dual reminders. Local SQLite/Drift is the source of truth with no backend, account, or telemetry. Optional Gemini API integration uses user-provided API keys stored locally with key-pool failover.
 
-## Fase saat ini
+## Key Features
 
-Net Worth, Analitik Keuangan, dan Dual Reminder telah ditambahkan di atas Smart Scheduler, Voice Input, dan Personal Finance. Aplikasi tetap offline-first dengan SQLite/Drift sebagai source of truth, Riverpod, `go_router`, secure storage untuk API key, dan Gemini key-pool/failover.
+- **Unified Chat & Voice Input**: Auto, Calorie, Expense, Income, and Schedule modes with locally persisted drafts; OS voice-to-text updates editable drafts without auto-sending.
+- **Nutrition Tracking**: Local food logging, daily targets, history, and review-before-save chat parsing.
+- **Personal Finance & Net Worth Analytics**: Reactive IDR finance dashboard, cycle day (1-28), budgets, category filters, reimbursement tracking, net worth cash-flow ledger, and local SQL-aggregated analytics charts at `/finance/analytics`.
+- **Smart Scheduler & Dual Reminders**: Hourly, daily, weekly, and task views with daily/weekly/monthly recurrence, conflict warnings, and dual reminders (H-1 and 30m/15m) using a 30-day rolling horizon, snooze, complete actions, and bootstrap reconciliation.
+- **Home Widget & Report Export**: Local home screen widget and report export support.
 
-## Fitur ekspansi
+## Tech Stack
 
-- Chat terpadu memiliki mode Otomatis, Kalori, Pengeluaran, dan Pemasukan. Teks serta mode draft disimpan lokal dan tidak hilang ketika request dibatalkan, respons invalid, jaringan gagal, atau seluruh API key gagal.
-- Voice-to-text memakai recognizer OS. Partial/final transcript hanya mengubah draft yang dapat diedit; Gemini baru dipanggil setelah tombol Kirim ditekan.
-- Review finance mendukung multiple item, edit seluruh field, konversi tipe, hapus item, reimbursement khusus expense, dan penyimpanan batch atomik.
-- Tab Keuangan menyediakan dashboard reaktif, riwayat/filter/pencarian, detail edit/hapus, periode lama, cycle day 1–28, budget, dan kategori. Mata uang v1 dikunci ke IDR.
-- Dashboard Keuangan menampilkan net worth arus-kas lokal, inisialisasi/edit, penyesuaian manual, dan detail histori. Budget tidak memengaruhi net worth.
-- Route `/finance/analytics` menyediakan summary dan chart kategori/tren/perbandingan dari agregasi SQL lokal dengan filter periode dan tipe. Chart tidak memakai Gemini.
-- Tab Jadwal menggantikan placeholder Insight dan menyediakan hourly, daily, weekly, task list, detail, serta editor manual.
-- Chat memiliki mode Jadwal dan mode Otomatis dapat menerima structured schedule dari Gemini. Hasil selalu menjadi review draft sebelum disimpan.
-- Event/task, kategori, recurrence daily/weekly/monthly, conflict warning, dan reminder disimpan lokal pada Drift schema v4.
-- Setiap jadwal baru memiliki reminder H-1 dan 30 menit (dapat dipilih 15 menit), masing-masing dapat dinonaktifkan. Reminder scheduler memakai occurrence virtual dengan rolling horizon 30 hari, ID OS unik, reconciliation saat bootstrap, snooze 10 menit, complete task, serta deep-link jadwal.
+- Flutter (Dart SDK `^3.12.2`)
+- Drift (SQLite, schema v4)
+- Riverpod
+- `go_router`
+- `flutter_local_notifications`
+- Secure storage for user-provided Gemini API keys
 
-Kontrak waktu scheduler:
+## Getting Started
 
-- Event berwaktu disimpan sebagai UTC bersama IANA timezone asal.
-- All-day event dan due date tanpa jam mempertahankan tanggal lokal.
-- Recurrence memakai weekday ISO 1–7 dan edit/hapus berlaku untuk seluruh series.
-- Registrasi notification OS bukan bagian dari transaksi SQLite; database menjadi source of truth dan status gagal akan direkonsiliasi.
-- All-day dan deadline tanggal-only memakai pukul 09.00 lokal; task tanpa deadline tidak menjadwalkan reminder.
+Prerequisites: Flutter SDK matching Dart `^3.12.2`.
 
-Formula finance:
+```bash
+flutter pub get
+flutter run
+```
 
-- `budgetUsage = expense non-reimburse`
-- `remainingBudget = budgetAmount - budgetUsage`
-- `totalReimburse = expense dengan isReimburse=true`
-- `netBalance = totalIncome - totalExpense`
-
-Expense reimburse tetap masuk total expense dan saldo bersih, tetapi tidak mengurangi budget. Income tidak menambah budget.
-
-Formula net worth:
-
-- `currentNetWorth = initialAmount + income - expense + adjustments`, hanya untuk tanggal pada/setelah inisialisasi.
-- `periodChange = periodIncome - periodExpense + periodAdjustments`.
-- Reimburse mengikuti arus transaksi, sedangkan budget dan adjustment tidak saling memengaruhi.
-
-## Menjalankan validasi
+### Validation Commands
 
 ```bash
 flutter pub get
@@ -52,42 +38,36 @@ flutter analyze
 flutter test
 ```
 
-Environment terproteksi dapat memakai SDK/cache writable:
-
-```bash
-CI=true FLUTTER_SUPPRESS_ANALYTICS=true DART_SUPPRESS_ANALYTICS=true \
-PUB_CACHE=/tmp/keyspace-pub-cache \
-/tmp/keyspace-flutter-sdk/bin/flutter --no-version-check analyze
-```
-
-Runner live opsional dan menggunakan kuota pengguna:
+Optional live Gemini PoC runner (prompts interactively for API key and uses user quota):
 
 ```bash
 dart run tool/gemini_poc.dart
 ```
 
-API key diminta interaktif dengan input tersembunyi, tidak diterima melalui argument/environment, tidak disimpan, dan tidak pernah digunakan automated test.
+## Technical Contracts
 
-Dokumen sumber kebenaran: `srs.md`, `prd.md`, `userflow.md`, dan `design.md`. Keputusan teknis dan open question tercatat di `ARCHITECTURE_NOTES.md`.
+### Scheduler Time Contract
 
-## Status validasi terakhir
+- Timed events are stored as UTC with their original IANA timezone.
+- All-day events and date-only due dates retain their local date and trigger reminders at 09:00 local time.
+- Recurrence uses ISO weekdays (1-7); edit/delete applies to the full series.
+- OS notification registration happens outside SQLite transactions; the database remains the source of truth and failed registrations are reconciled on bootstrap.
 
-- `dart format .`: 128 file diperiksa; file implementasi baru diformat.
-- Drift build runner selesai; snapshot schema v4 dan helper migration v1/v2/v3/v4 berhasil diregenerasi.
-- `flutter analyze`: tidak ada issue.
-- `flutter test --concurrency=1`: 163 test lulus, seluruh Gemini automated test memakai fake/fixture lokal.
-- `git diff --check`, audit pola credential, dan audit file sensitif: bersih.
-- Build APK tidak dijalankan pada ekspansi ini. `flutter devices` hanya menemukan target Linux, sehingga tidak ada smoke test Android/iOS dan artifact lama tidak dipakai sebagai bukti kesiapan release.
+### Finance & Net Worth Formulas
 
-Belum divalidasi pada perangkat fisik: notification app-closed/reboot/action, fallback exact/inexact Android, batas pending iOS, perubahan timezone, voice recognizer/permission OS, secure storage, instalasi APK, lifecycle Android/iOS, dan live Gemini end-to-end.
+- `budgetUsage = expense non-reimburse`
+- `remainingBudget = budgetAmount - budgetUsage`
+- `totalReimburse = expense with isReimburse=true`
+- `netBalance = totalIncome - totalExpense`
+- `currentNetWorth = initialAmount + income - expense + adjustments` (on/after initialization date)
+- `periodChange = periodIncome - periodExpense + periodAdjustments`
 
-## Checklist uji manual perangkat
+Reimbursed expenses still count toward total expense and net balance, but do not reduce the budget. Income and adjustments do not affect budget.
 
-1. Selesaikan onboarding dan tambahkan API key melalui secure storage UI.
-2. Uji disclosure voice pertama, allow/deny/permanently-denied, Stop/Batal, partial/final transcript, edit draft, dan pastikan tidak ada auto-send.
-3. Uji mode Otomatis/Kalori/Pengeluaran/Pemasukan, clarification, retry seluruh-key-gagal, serta Catat Manual.
-4. Simpan multiple transaksi, konversi expense/income, reimbursement, edit tanggal lintas periode, dan rollback input invalid.
-5. Verifikasi dashboard langsung berubah setelah create/edit/delete, over-budget state, filter/search, periode lama, cycle day bridge, budget, dan kategori nonaktif.
-6. Buat event/task manual dan melalui chat, periksa warning bentrok, recurrence, completion, edit seluruh series, dan hapus.
-7. Uji reminder H-1 dan 15/30 menit, toggle per reminder, all-day 09.00, app ditutup, snooze, complete, buka jadwal, reboot Android, perubahan timezone, dan fallback inexact.
-8. Restart aplikasi untuk memeriksa draft, database, settings, secure storage, reminder reconciliation, dan lifecycle background/foreground.
+## Documentation
+
+- [PRD](prd.md)
+- [SRS](srs.md)
+- [Design](design.md)
+- [User Flow](userflow.md)
+- [Architecture Notes](ARCHITECTURE_NOTES.md)
